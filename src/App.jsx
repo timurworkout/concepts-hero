@@ -46,7 +46,9 @@ export default function App() {
   const [pickedCarId, setPickedCarId] = useState(null)
   const [cameFrom, setCameFrom] = useState('e1') // откуда открыли Э3
   const [user, setUser] = useState(() => load('user', null))
-  const [favs, setFavs] = useState(() => savedCarIds(load('favs', [])))
+  const [favs, setFavs] = useState(() => savedCarIds(
+    user ? load('accounts', {})[user.phone]?.favs : load('onmove.guestFavs', [])
+  ))
   const [sheet, setSheet] = useState(null) // 'favs' | 'login' | 'login-book' | { picker: группа }
   const [booking, setBooking] = useState(null) // бронь, которую показывает финал
   const [bookingMotion, setBookingMotion] = useState(false)
@@ -92,10 +94,9 @@ export default function App() {
     return () => { reveal?.cancel(); cleanup() }
   }, [screen])
 
-  // Избранное — в браузере, после входа — ещё и в аккаунте
+  // При входе гостевой список переходит в аккаунт.
   useEffect(() => {
-    save('favs', favs)
-    if (!user) return
+    if (!user) return save('onmove.guestFavs', favs)
     const accounts = load('accounts', {})
     accounts[user.phone] = { bookings: [], ...accounts[user.phone], favs }
     save('accounts', accounts)
@@ -104,13 +105,14 @@ export default function App() {
   const login = (u) => {
     const acc = load('accounts', {})[u.phone]
     setFavs((f) => savedCarIds(union(savedCarIds(acc?.favs), f)))
+    save('onmove.guestFavs', [])
     setUser(u)
     save('user', u)
     setSheet(null)
     afterLogin.current?.(u)
     afterLogin.current = null
   }
-  const logout = () => { setUser(null); save('user', null); setScreen('e1') }
+  const logout = () => { setFavs([]); setUser(null); save('user', null); setScreen('e1') }
   const askLogin = (then, reason = 'login') => { afterLogin.current = then; setSheet(reason) }
   const toggleFav = (id) => setFavs((f) => (f.includes(id) ? f.filter((x) => x !== id) : [id, ...f]))
 
