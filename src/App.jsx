@@ -208,7 +208,7 @@ export default function App() {
     <>
       <Header dark={screen === 'e1'} user={user} favs={favs} onHome={home} onFavs={() => setSheet(sheet === 'favs' ? null : 'favs')}
         onLogin={() => askLogin(null)} onLogout={logout}
-        bookingsCount={bookings.filter((b) => !b.cancelled && bookingStatus(b) !== 'done').length} onBookings={openBookings} />
+        bookingsCount={bookings.filter((b) => bookingStatus(b) === 'up').length} onBookings={openBookings} />
       {page}
       {entryIntro && <EntryIntro full={entryIntro === 'scene'} onDone={finishEntryIntro} />}
       {picking && screen === 'e2' && <Picking query={query} onDone={() => setPicking(false)} />}
@@ -248,20 +248,25 @@ export function Header({ dark, user, favs, onHome, onFavs, onLogin, onLogout, bo
         <LogoMark />
       </button>
       <nav className="header-nav">
+        {bookingsCount > 0 && (
+          <button className="header-btn" onClick={onBookings} aria-label={`Бронирования: ${bookingsCount}`}>
+            <svg className="booking-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.5" width="16" height="15" rx="2" /><path d="M8 3.5v4M16 3.5v4M4 10h16M8 14h3M8 17h6" /></svg>
+            <span className="header-label">Бронирования</span>
+          </button>
+        )}
         <button ref={favHeart} className="header-btn" onClick={onFavs} aria-label={`Избранное: ${favs.length}`}>
           <Heart on={favs.length > 0} />
           <span className="header-label">Избранное</span>
         </button>
         <div className="account" ref={menuRef}>
-          <button className="header-btn" onClick={user ? () => setMenu(!menu) : onLogin} aria-expanded={user ? menu : undefined}>
+          <button className="header-btn" onClick={user ? () => setMenu(!menu) : onLogin} aria-label="Профиль" aria-expanded={user ? menu : undefined}>
             <svg className="profile-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5" /><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5" /></svg>
             <span className="header-label">Профиль</span>
           </button>
           {user && menu && (
             <div className="account-menu">
-              <div className="account-who"><span className="muted">Ты в\u00a0аккаунте</span><b>{user.phone}</b></div>
+              <div className="account-who"><span className="muted">Ты в&nbsp;аккаунте</span><b>{user.phone}</b></div>
               <button className="account-item" onClick={() => { setMenu(false); onBookings() }}>Бронирования<span className="muted">{bookingsCount}</span></button>
-              <button className="account-item" onClick={() => { setMenu(false); onFavs() }}>Избранное<span className="muted">{favs.length}</span></button>
               <button className="account-item account-out" onClick={() => { setMenu(false); onLogout() }}>Выйти</button>
             </div>
           )}
@@ -1449,14 +1454,18 @@ export function Wizard({ ref, query, setQuery, step, setStep, placeType, setPlac
 
   // Узкая панель — под своим сегментом, но не вылезает за полосу
   useEffect(() => {
-    const seg = barRef.current?.querySelector(`[data-seg="${step}"]`)
-    if (seg) setPanelLeft(Math.max(0, Math.min(seg.offsetLeft, barRef.current.offsetWidth - 440)))
-    // Высота панели считается от её верхней кромки, чтобы календарь не уходил за край экрана
-    if (step && barRef.current) {
-      const top = barRef.current.getBoundingClientRect().bottom + 10
-      rootRef.current?.style.setProperty('--wz-top', `${Math.round(top)}px`)
+    const updatePanelPosition = () => {
+      const seg = barRef.current?.querySelector(`[data-seg="${step}"]`)
+      if (seg) setPanelLeft(Math.max(0, Math.min(seg.offsetLeft, barRef.current.offsetWidth - 440)))
+      if (step && barRef.current) {
+        const top = barRef.current.getBoundingClientRect().bottom + 10
+        rootRef.current?.style.setProperty('--wz-top', `${Math.round(top)}px`)
+      }
     }
-  }, [step, withReturn])
+    updatePanelPosition()
+    window.addEventListener('resize', updatePanelPosition)
+    return () => window.removeEventListener('resize', updatePanelPosition)
+  }, [step, withReturn, mobile])
 
   const pickCity = (id) => {
     setQuery((q) => changeCity(q, id))

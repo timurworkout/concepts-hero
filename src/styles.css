@@ -50,6 +50,7 @@
 
   /* ── Форма: мягкие скругления, пилюль нет (restyle.md §1a) ── */
   --icon-stroke: 1.5px;      /* все линейные иконки */
+  --header-label-weight: 500;
   --r-card: 16px;          /* карточки, фото, плашки, листы, панели */
   --r-ctl: 12px;           /* кнопки, поля, чипы, табы, иконки-кнопки */
   --r-full: 9999px;        /* только тумблеры */
@@ -142,6 +143,8 @@ h2 { font-family: var(--display); font-size: var(--fs-lg); font-weight: 600; let
 .header-nav-links a:hover { text-decoration: underline; }
 .header { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 8px var(--gutter); background: var(--canvas); border-bottom: 1px solid var(--line); }
 /* Хиро теперь на бумаге, поэтому шапка над ним тоже светлая (intent.md §5.1) */
+body:has(.landing) .header-dark { position: absolute; inset: 0 0 auto; background: transparent; border-color: transparent; color: var(--paper); }
+body:has(.landing) .header-dark .logo-on { color: var(--paper); }
 .header-dark { position: sticky; background: var(--paper); border-color: var(--line); color: var(--ink); }
 .header { height: 72px; padding-block: 0; }
 .logo { display: inline-flex; min-height: 24px; border: 0; background: none; padding: 0; white-space: nowrap; align-items: center; gap: .36em; font-family: var(--display); font-size: var(--fs-lg); font-weight: 700; letter-spacing: .04em; line-height: 1; }
@@ -161,6 +164,7 @@ h2 { font-family: var(--display); font-size: var(--fs-lg); font-weight: 600; let
 .header-nav { display: flex; gap: 8px; }
 .profile-icon { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: var(--icon-stroke); stroke-linecap: round; }
 .profile-icon * { vector-effect: non-scaling-stroke; }
+.booking-icon { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: var(--icon-stroke); stroke-linecap: round; stroke-linejoin: round; }
 .account { position: relative; }
 .account-menu { position: absolute; right: 0; top: calc(100% + 8px); width: 260px; background: var(--canvas); color: var(--ink); border-radius: var(--r-card); box-shadow: var(--shadow); padding: 8px; display: grid; animation: fadeIn var(--dur-fast); }
 .account-who { display: grid; gap: 2px; padding: 10px 12px 12px; border-bottom: 1px solid var(--line); margin-bottom: 6px; font-size: var(--fs-md); }
@@ -169,6 +173,10 @@ h2 { font-family: var(--display); font-size: var(--fs-lg); font-weight: 600; let
 .account-item:hover { background: var(--surface-soft); }
 .account-out { color: var(--error); border-top: 1px solid var(--line); margin-top: 6px; border-radius: 0; }
 .header-btn { display: flex; align-items: center; gap: 8px; border: 0; background: none; padding: 8px 10px; border-radius: var(--r-ctl); font-size: var(--fs-md); font-weight: 600; }
+@media (min-width: 744px) {
+  .header-btn { font-weight: var(--header-label-weight); }
+  .header-btn :is(.heart, .profile-icon, .booking-icon) { stroke-width: 1.8px; }
+}
 .header-btn:hover { background: rgba(127,127,127,0.12); }
 .heart { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: var(--icon-stroke); transition: transform var(--dur-base); }
 .heart.on { fill: var(--heart); stroke: var(--heart); }
@@ -218,11 +226,11 @@ h2 { font-family: var(--display); font-size: var(--fs-lg); font-weight: 600; let
 /* На широком экране низ ролика (20%) за краем: к концу машина уезжает под него и обратно не возвращается */
 @media (min-width: 1024px) {
   .hero--video { overflow: clip; }
-  .hero-video { inset: auto 0 -13.3vw; height: auto; aspect-ratio: 1764 / 1172; }
+  .hero-video { inset: 0; height: 100%; object-position: center 45%; }
 }
 .hero--video::after { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background: linear-gradient(180deg, rgb(0 31 38 / .35) 0%, rgb(0 31 38 / 0) 20%), linear-gradient(90deg, rgb(0 31 38 / .85) 0%, rgb(0 31 38 / .55) 40%, rgb(0 31 38 / 0) 65%); }
-.hero-inner { position: relative; width: 100%; min-height: calc(100svh - 72px - 72px); padding: 24px var(--gutter) 48px; display: grid; align-content: start; gap: 24px; text-align: left; }
+.hero-inner { position: relative; width: 100%; min-height: 100svh; min-height: 100dvh; padding: clamp(112px, 14vh, 150px) var(--gutter) 48px; display: grid; align-content: start; gap: 24px; text-align: left; }
 .hero-inner > form { width: 100%; }
 /* Подзаголовок справа от заголовка: так визард стоит выше и панели раскрываются целиком */
 .hero-title {
@@ -242,7 +250,7 @@ h2 { font-family: var(--display); font-size: var(--fs-lg); font-weight: 600; let
 .hero .wizard .return-check { color: var(--paper-dim); }
 .hero .wizard .mode-toggle { border-color: var(--plate); }
 @media (max-width: 743px) {
-  .hero-inner { min-height: 0; padding: 40px var(--gutter) 32px; gap: 28px; }
+  .hero-inner { min-height: 100svh; min-height: 100dvh; padding: 110px var(--gutter) 48px; gap: 28px; }
   .hero-title { font-size: var(--fs-hero); }
   .hero-sub { font-size: var(--fs-md); }
 }
@@ -954,8 +962,7 @@ label.wz-seg, .wz-seg-btn { display: flex; flex-direction: column; align-items: 
   .wz-seg:hover, .wz-seg.active { background: var(--plate); }
   label.wz-seg, .wz-seg-btn { padding: 11px 48px 11px 50px; }
   .wz-seg .place-icon { display: block; position: absolute; left: 16px; top: 50%; translate: 0 -50%; }
-  .drum { left: 50px; }
-  .drum { left: 16px; bottom: 12px; }
+  .drum { left: 50px; bottom: 12px; }
   .wz-go { align-self: stretch; width: auto; height: 54px; margin: 0; border-radius: var(--r-card); }
   .wz-seg[data-i="1"] { order: 2; } .wz-seg[data-i="2"] { order: 4; } .wz-seg[data-i="3"] { order: 6; } .wz-seg[data-i="4"] { order: 8; } .wz-go { order: 11; }
   .wz-panel[data-after="0"] { order: 1; } .wz-panel[data-after="1"] { order: 3; } .wz-panel[data-after="2"] { order: 5; } .wz-panel[data-after="3"] { order: 7; } .wz-panel[data-after="4"] { order: 9; }
