@@ -2315,7 +2315,7 @@ export function E2({ query, setQuery, fav, onBack, onPick, openPicker }) {
                 <div className="price-big">{rub(tripTotal(car, query))}</div>
                 <div className="muted">за {unitsText(query)}{query.extraIds.length ? ', с допами' : ''}{isNow(query) && location ? ` · подадим через ${location.etaMin + car.etaAdd} мин` : ''}</div>
               </div>
-              <button className="btn-primary" onClick={startExtras}>Дальше — допы</button>
+              <button className="btn-primary" onClick={startExtras}>Далее</button>
               <div className="book-note muted">✓ Бесплатная отмена за 48 ч</div>
             </div>
             </>
