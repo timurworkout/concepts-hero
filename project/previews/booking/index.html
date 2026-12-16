@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ON MOVE · Финал брони</title>
+<style>
+body{margin:0;background:#d3dadb;font:14px system-ui;color:#001f26}
+nav{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;padding:10px;background:#001f26}
+button,a{background:transparent;color:white;font:inherit;border:0;padding:8px 12px;cursor:pointer;border-radius:10px}
+button.active{background:#a4e891;color:#001f26}
+section{margin:10px auto;overflow:hidden}
+iframe{border:none;transform-origin:top left;background:#f9f6f6}
+</style>
+<nav>
+<button data-page="map">01 Место встречи</button>
+<button data-page="car">02 Твоя машина</button>
+<button data-page="ticket">03 Билет в поездку</button>
+<button data-width="1440">1440</button>
+<button data-width="390">390</button>
+<a target="_blank">Открыть ↗</a>
+</nav>
+<section><iframe title="Бронь"></iframe></section>
+<script>
+const frame = document.querySelector('iframe')
+const link = document.querySelector('a')
+let page = 'map', width = 1440
+function show(){
+  const scale = Math.min(1, innerWidth / width, (innerHeight - document.querySelector('nav').offsetHeight - 20) / (width === 390 ? 844 : 900))
+  frame.width = width
+  frame.height = width === 390 ? 844 : 900
+  frame.style.transform = 'scale('+scale+')'
+  frame.parentElement.style.width = width*scale+'px'
+  frame.parentElement.style.height = frame.height*scale+'px'
+  link.href = page+'.html'
+  if(frame.src !== link.href) frame.src = link.href
+  document.querySelectorAll('button').forEach(b=>b.classList.toggle('active', b.dataset.page===page || Number(b.dataset.width)===width))
+}
+document.querySelectorAll('button').forEach(b=>b.onclick=()=>{
+  page=b.dataset.page || page
+  width=Number(b.dataset.width) || width
+  show()
+})
+onresize=show
+show()
+</script>
+</html>

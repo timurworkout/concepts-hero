@@ -36,7 +36,14 @@ export const КарточкаМашины = () => {
 }
 КарточкаМашины.storyName = 'Карточка машины'
 export const Вход = () => <main style={{ padding: '48px 24px', maxWidth: 480, margin: '0 auto' }}><Login onLogin={noop} /></main>
-export const Бронь = () => <Final booking={booking(0)} onHome={noop} onBookings={noop} />
+export function Бронь() {
+  const [trip, setTrip] = useState(() => booking(0))
+  const [showList, setShowList] = useState(false)
+  if (showList) return <Bookings bookings={[trip]} onShow={() => setShowList(false)} onHome={noop}
+    onRepeat={noop} onCancel={() => setTrip({ ...trip, cancelled: true })} />
+  return <Final booking={trip} onHome={noop} onBookings={() => setShowList(true)}
+    onSave={setTrip} onCancel={() => setTrip({ ...trip, cancelled: true })} />
+}
 Бронь.storyName = 'Бронь оформлена'
 export const Бронирования = () => (
   <Bookings bookings={[booking(0), booking(1), booking(2, { cancelled: true })]} onHome={noop} onShow={noop} onRepeat={noop} onCancel={noop} />

@@ -1,3 +1,4 @@
+import MeetingMap from './MeetingMap.jsx'
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { selectCars, rankCars, carSummary, hasNumber, isAutomatic, savedCarIds, savedBookings } from './fleet.js'
@@ -174,12 +175,17 @@ export default function App() {
     setBookingMotion(true)
     setScreen('final')
   }
-  const cancelBooking = (id) => saveBookings(user.phone, (list) => list.map((b) => (b.id === id ? { ...b, cancelled: true } : b)))
+  const updateBooking = (updated) => {
+    saveBookings(user.phone, (list) => list.map((b) =>
+      b.id === updated.id && b.createdAt === updated.createdAt ? updated : b))
+    setBooking(updated)
+  }
+  const cancelBooking = (b) => updateBooking({ ...b, cancelled: true })
   const openBookings = () => (user ? setScreen('bookings') : askLogin(() => setScreen('bookings')))
 
   const fav = { favs, toggleFav }
   let page
-  if (screen === 'final' && booking) page = <Final booking={booking} animate={bookingMotion} onHome={home} onBookings={openBookings} />
+  if (screen === 'final' && booking) page = <Final booking={booking} animate={bookingMotion} onSave={updateBooking} onCancel={cancelBooking} onHome={home} onBookings={openBookings} />
   else if (screen === 'bookings') page = (
     <Bookings bookings={bookings} onHome={home} onCancel={cancelBooking}
       onShow={(b) => { setBookingMotion(false); setBooking(b); setScreen('final') }}
@@ -565,12 +571,13 @@ function FocusLock({ still }) {
 
 // Ячейка поездки на Э2 и Э3: отдельный блок, иконка слева, справа «+» — пусто, «↗» — изменить
 export function TripTile({ icon, img, label, value, empty, warn, onClick }) {
+  const Tile = onClick ? 'button' : 'div'
   return (
-    <button type="button" className={`book-tile ${img ? 'book-tile-car' : ''} ${warn ? 'book-tile-warn' : ''}`} onClick={onClick}>
+    <Tile type={onClick ? 'button' : undefined} className={`book-tile ${img ? 'book-tile-car' : ''} ${warn ? 'book-tile-warn' : ''}`} onClick={onClick}>
       {img ? <img src={img} alt="" /> : <PlaceIcon type={icon} />}
       <span className="cell-text"><span className="cell-label">{label}</span>{empty ? <span className="muted">{empty}</span> : value}</span>
-      <ActionIcon kind={empty ? 'add' : 'open'} />
-    </button>
+      {onClick && <ActionIcon kind={empty ? 'add' : 'open'} />}
+    </Tile>
   )
 }
 
@@ -680,7 +687,7 @@ function PlaceIcon({ type }) {
   )
 }
 
-export function PlacePicker({ query, group, onPick, onLater, onClose }) {
+export function PlacePicker({ query, group, onPick, onLater, onClose, localOnly = false }) {
   const [cityId, setCityId] = useState(query.cityId || Object.keys(cities)[0])
   const [text, setText] = useState('')
   const groupRefs = useRef({})
@@ -692,7 +699,7 @@ export function PlacePicker({ query, group, onPick, onLater, onClose }) {
 
   const t = text.trim().toLowerCase()
   const plain = (x) => x.replace(/\u00a0/g, ' ').toLowerCase() // в данных неразрывные пробелы
-  const points = locations.filter((l) => !isAddress(l))
+  const points = locations.filter((l) => !isAddress(l) && (!localOnly || l.city === cityId))
   const items = t ? points.filter((l) => plain(`${l.name} ${cities[l.city].name}`).includes(t)) : points.filter((l) => l.city === cityId)
   const addrPlace = locations.find((l) => l.city === cityId && l.type === 'Адрес') ?? locations.find((l) => l.city === cityId && isAddress(l))
   const hints = (addressHints[cityId] ?? []).filter((a) => plain(a).includes(t))
@@ -744,14 +751,14 @@ export function PlacePicker({ query, group, onPick, onLater, onClose }) {
             <span>Решу позже<span className="picker-meet">Выберешь на подборе, когда увидишь машину</span></span>
           </button>
         )}
-        <div ref={(el) => { groupRefs.current.cities = el }}>
+        {!localOnly && <div ref={(el) => { groupRefs.current.cities = el }}>
           <div className="picker-group">Россия</div>
           {Object.entries(cities).filter(([id]) => id !== cityId || t).map(([id, c]) => (
             <button key={id} className="picker-item" onClick={() => { setCityId(id); setText('') }}>
               <span className="picker-icon"><PlaceIcon type="Город" /></span><span>{c.name}</span>
             </button>
           ))}
-        </div>
+        </div>}
       </div>
     </Sheet>
   )
@@ -1069,10 +1076,11 @@ export function ReturnPicker({ query, onApply, onClose }) {
   )
 }
 
-export function HoursPicker({ query, location, onApply, onClose }) {
+export function HoursPicker({ query, location, onApply, onClose, scheduledOnly = false }) {
   const [start, setStart] = useState(query.start)
   const [hours, setHours] = useState(query.hours)
-  const starts = [['now', `Сейчас${location ? ` · за ${location.etaMin || 5} мин` : ''}`], ...hourSlots().map((t) => [t, t])]
+  const starts = hourSlots().map((t) => [t, t])
+  if (!scheduledOnly) starts.unshift(['now', `Сейчас${location ? ` · за ${location.etaMin || 5} мин` : ''}`])
 
   return (
     <Sheet className="sheet-dates" onClose={onClose}>
@@ -2319,6 +2327,20 @@ export function E2({ query, setQuery, fav, onBack, onPick, openPicker }) {
 
 /* ---------- Э3 Машина, допы, калькулятор ---------- */
 
+function ExtraControl({ x, query, toggle, card }) {
+  const perLabel = (x) => (x.price === 0 ? 'бесплатно' : `${rub(x.price)}${x.per === 'day' ? ' / сутки' : ' за\u00a0аренду'}`)
+
+  return (
+    <label className={`extra ${card ? 'kit-extra' : ''} ${query.extraIds.includes(x.id) ? 'on' : ''}`}>
+      <span className="extra-text"><span className="extra-name">{x.name}</span>
+        {x.note && <span className="kit-note">{x.note}</span>}
+        <span className="extra-price">{perLabel(x)}</span>
+      </span>
+      <input type="checkbox" role="switch" className="switch" checked={query.extraIds.includes(x.id)} onChange={() => toggle(x.id)} />
+    </label>
+  )
+}
+
 export function E3({ query, setQuery, carId, cameFrom, fav, onBack, onPickOther, openPicker, onBook }) {
   const car = cars.find((c) => c.id === carId)
   const d = carDetails[car.id]
@@ -2349,18 +2371,8 @@ export function E3({ query, setQuery, carId, cameFrom, fav, onBack, onPickOther,
 
   const toggle = (id) => setQuery((q) => ({ ...q, extraIds: q.extraIds.includes(id) ? q.extraIds.filter((x) => x !== id) : [...q.extraIds, id] }))
   const scrollToWidget = () => widgetRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' })
-  const perLabel = (x) => (x.price === 0 ? 'бесплатно' : `${rub(x.price)}${x.per === 'day' ? ' / сутки' : ' за\u00a0аренду'}`)
   const book = () => onBook()
-
-  const extraControl = (x, card = false) => (
-    <label key={x.id} className={`extra ${card ? 'kit-extra' : ''} ${query.extraIds.includes(x.id) ? 'on' : ''}`}>
-      <span className="extra-text"><span className="extra-name">{x.name}</span>
-        {x.note && <span className="kit-note">{x.note}</span>}
-        <span className="extra-price">{perLabel(x)}</span>
-      </span>
-      <input type="checkbox" role="switch" className="switch" checked={query.extraIds.includes(x.id)} onChange={() => toggle(x.id)} />
-    </label>
-  )
+  const extraControl = (x, card = false) => <ExtraControl key={x.id} x={x} query={query} toggle={toggle} card={card} />
   const contextTiles = (
     <div className="book-tiles">
       <TripTile img={`${import.meta.env.BASE_URL}${car.heroImage || car.image}`} label="Твоя машина" value={car.model} onClick={onPickOther} />
@@ -2571,48 +2583,112 @@ export function Login({ onLogin }) {
   )
 }
 
-/* ---------- Финал: машина ждёт, конец концепта ---------- */
+/* ---------- Подтверждение и детали поездки ---------- */
 
-export function Final({ booking, onHome, onBookings, animate = false }) {
+function BookingEditor({ booking, car, extrasOnly, onSave, onClose }) {
+  const [draft, setDraft] = useState(booking.query)
+  const [picker, setPicker] = useState(null)
+  const back = () => setPicker(null)
+  const apply = (patch) => { setDraft({ ...draft, ...patch }); back() }
+  const place = findPlace(draft)
+  const total = tripTotal(car, draft)
+  const { from, to } = bookingTimes({ ...booking, query: draft })
+  const toggle = (id) => setDraft({ ...draft, extraIds: draft.extraIds.includes(id)
+    ? draft.extraIds.filter((x) => x !== id) : [...draft.extraIds, id] })
+  const error = availability(car, draft.locationId) !== 'ok' ? 'Машина недоступна в этой точке. Выбери другую.'
+    : from !== bookingTimes(booking).from && from <= Date.now() ? 'Выбери время получения в будущем.'
+    : to <= from ? 'Вернуть машину нужно позже, чем забрать.' : null
+
+  if (picker === 'place') return <PlacePicker query={draft} localOnly onClose={back}
+    onPick={(l, address = '') => apply({ locationId: l.id, address })} />
+  if (picker === 'when') return draft.mode === 'hours'
+    ? <HoursPicker scheduledOnly query={draft} location={place} onApply={apply} onClose={back} />
+    : <DatePicker query={draft} onApply={apply} onClose={back} />
+  if (picker === 'return') return <ReturnPicker query={draft} onApply={apply} onClose={back} />
+
+  return (
+    <Sheet className={extrasOnly ? 'sheet-dates' : 'sheet-center booking-edit'} onClose={onClose}>
+      <h2 className={extrasOnly ? 'dates-title' : ''}>{extrasOnly ? 'Допы для поездки' : 'Изменить бронь'}</h2>
+      {extrasOnly ? <div className="dates-scroll">
+        {extras.map((x) => <ExtraControl key={x.id} x={x} query={draft} toggle={toggle} />)}
+      </div> : <div className="book-tiles">
+        <TripTile label="Где заберёшь" icon={place.type} value={place.name} onClick={() => setPicker('place')} />
+        <TripTile label="Когда" icon="Даты" value={whenText(draft)} onClick={() => setPicker('when')} />
+        <TripTile label="Где вернёшь" icon="Возврат" value={returnText(draft)} onClick={() => setPicker('return')} />
+      </div>}
+      <div className="edit-total" aria-live="polite">
+        {error ? <span className="error">{error}</span> : <><span>За поездку · {unitsText(draft)}</span><b>{rub(total)}</b></>}
+      </div>
+      <div className="dates-foot">
+        <button className="btn-secondary" onClick={onClose}>Закрыть</button>
+        <button className="btn-primary" disabled={!!error} onClick={() => {
+          onSave({ ...booking, query: draft, total })
+          onClose()
+        }}>Сохранить</button>
+      </div>
+    </Sheet>
+  )
+}
+
+export function Final({ booking, onHome, onBookings, onSave, onCancel, animate = false }) {
+  const [edit, setEdit] = useState(null)
   const { query } = booking
   const car = cars.find((c) => c.id === booking.carId)
-  const location = findPlace(query)
-  const inCar = extras.filter((x) => query.extraIds.includes(x.id) && (x.group === 'trip' || x.id === 'child-seat'))
-  const startText = isNow(query) ? `через ${location.etaMin + car.etaAdd} мин` : query.mode === 'hours' ? `сегодня в ${query.start}` : `${fmtDate(query.dateFrom)} ${query.timeFrom}`
-  const sms = `Машина ждёт тебя: ${car.model}, ${location.name}, ${startText}.${inCar.length ? ` ${inCar.map((x) => x.name.replace(/\s+в\s+машине$/, '')).join(', ')} — уже внутри.` : ''} Открыть: onmove.ru/b/${booking.id}`
+  const place = findPlace(query)
+  const goal = plans.find((p) => p.local && query.planIds.includes(p.id)) || plans.find((p) => query.planIds.includes(p.id))
+  const chosen = extras.filter((x) => query.extraIds.includes(x.id))
+  const pickup = bookingTimes(booking).from + (isNow(query) ? (place.etaMin + car.etaAdd) * 60000 : 0)
+  const start = new Date(pickup).toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
+  const meet = place.type === 'Адрес' && query.address ? 'Встретим у подъезда' : place.meet
+  const close = () => setEdit(null)
 
   return (
     <main className={`final ${animate ? 'final-confirmation' : ''}`}>
-      <div className="final-in">
-        <div>
-          <div className="final-kick">Забронировано</div>
+      <nav className="final-actions">
+        <button className="link-back" onClick={onHome}><Arrow dir="left" />На главную</button>
+        <button className="link" onClick={onBookings}>Все бронирования</button>
+      </nav>
+      <div className="e3-layout">
+        <div className="final-main">
+          <div className="final-kick">✓ Бронь № {booking.id} подтверждена</div>
           <h1 className="final-title">Машина будет ждать тебя здесь</h1>
-          <div className="final-map">
-            <svg viewBox="0 0 400 300" width="100%" height="100%" aria-hidden="true">
-              <path d="M0 210 L400 150" stroke="#ffffff" strokeWidth="18" />
-              <path d="M120 0 L170 300" stroke="#ffffff" strokeWidth="12" />
-              <path d="M260 0 L300 300" stroke="#ffffff" strokeWidth="8" />
-              <path d="M0 80 Q200 120 400 60" stroke="#ffffff" strokeWidth="8" fill="none" />
-              <rect x="40" y="110" width="60" height="70" rx="6" fill="#e2e4e6" />
-              <rect x="190" y="200" width="70" height="50" rx="6" fill="#e2e4e6" />
-              <circle cx="200" cy="170" r="30" fill="var(--ink)" opacity=".12" />
-              <circle cx="200" cy="170" r="10" fill="var(--accent)" stroke="var(--ink)" strokeWidth="3" />
-            </svg>
-          </div>
-          <p className="final-meet">{location.name}. {location.meet}. {startText[0].toUpperCase() + startText.slice(1)}</p>
+          <div className="final-place"><b>{start}</b> · {place.name}</div>
+          <MeetingMap place={place} />
+          <p className="final-meet">{meet}.</p>
+          <section className="final-next">
+            <h2>Что дальше</h2>
+            <ol className="steps">
+              <li><b>{pickup - booking.createdAt >= HOUR ? 'За час до встречи' : 'Перед встречей'}</b>
+                <span>Пришлём SMS с точкой встречи. Возьми с собой права и карту для залога.</span>
+                <div className="final-sms"><span>SMS · ON MOVE</span>{start}. {car.model}, {place.name}. {meet}.</div>
+              </li>
+              <li><b>На месте · 10 минут</b><span>Вместе осмотрим и сфотографируем машину. Акт пришлём на телефон.</span></li>
+              <li><b>Можно ехать</b><span>Передадим ключи. Бак полный, всё для поездки готово.</span></li>
+            </ol>
+          </section>
         </div>
-        <div>
-          <div className="final-sms"><span>SMS · за час до получения</span>{sms}</div>
-          <div className="final-end">
-            <b>Здесь концепт заканчивается</b>
-            <p>Оформление, вход и оплата — как в любом сервисе аренды, их я не показываю. Главное в концепте — подбор машины под поездку.</p>
-            <div className="final-actions">
-              <button className="btn-secondary" onClick={onHome}>На главную</button>
-              <button className="link" onClick={onBookings}>Все бронирования</button>
-            </div>
+        <aside className="e3-aside">
+          <div className="book-tiles">
+            <TripTile img={import.meta.env.BASE_URL + (car.heroImage || car.image)} label="Твоя машина" value={car.model} />
+            {goal && <TripTile icon="Цель" label="Цель поездки" value={goal.label} />}
+            <TripTile icon={place.type} label="Где заберёшь" value={place.name} />
+            <TripTile icon="Даты" label="Когда" value={whenText(query)} />
+            <TripTile icon="Возврат" label="Где вернёшь" value={returnText(query)} />
           </div>
-        </div>
+          <div className="book-sum-tile">
+            {chosen.length > 0 && <div className="final-cost"><span>Аренда</span><b>{rub(rentPrice(car, query))}</b></div>}
+            {chosen.map((x) => <div className="final-cost" key={x.id}><span>{x.name}</span><b>{rub(extraCost(x, query))}</b></div>)}
+            <button className="final-extras" onClick={() => setEdit('extras')}>
+              {chosen.length ? 'Добавить или убрать допы' : 'Добавить допы'}<ActionIcon kind="add" />
+            </button>
+            <div className="final-cost"><span>Итого за {unitsText(query)}</span><b className="price-big">{rub(booking.total)}</b></div>
+          </div>
+          <button className="btn-secondary" onClick={() => setEdit('trip')}>Изменить бронь</button>
+          <button className="link trip-cancel-link" onClick={() => setEdit('cancel')}>Отменить бронь</button>
+        </aside>
       </div>
+      {edit === 'cancel' && <CancelBooking booking={booking} onClose={close} onCancel={(b) => { onCancel(b); onBookings() }} />}
+      {(edit === 'trip' || edit === 'extras') && <BookingEditor booking={booking} car={car} extrasOnly={edit === 'extras'} onSave={onSave} onClose={close} />}
     </main>
   )
 }
@@ -2631,18 +2707,28 @@ function bookingTimes(b) {
 }
 function bookingStatus(b) {
   if (b.cancelled) return 'cancel'
-  const { from, to } = bookingTimes(b)
-  const now = Date.now()
-  return now < from ? 'up' : now < to ? 'now' : 'done'
+  // В демо нет события передачи ключей. До конца аренды бронь ждёт выдачи.
+  return Date.now() < bookingTimes(b).to ? 'up' : 'done'
 }
-const statusLabel = { up: 'Предстоит', now: 'Идёт', done: 'Завершена', cancel: 'Отменена' }
+const statusLabel = { up: 'Подтверждена', done: 'Завершена', cancel: 'Отменена' }
+
+function CancelBooking({ booking: confirm, onCancel, onClose }) {
+  return (
+    <Sheet className="sheet-center" onClose={onClose}>
+      <h2>Отменить бронь?</h2>
+      <p className="muted">{cars.find((c) => c.id === confirm.carId).model}, {whenText(confirm.query)}. {bookingTimes(confirm).from - Date.now() > 48 * HOUR && 'Отмена бесплатная.'}</p>
+      <div className="trips-confirm">
+        <button className="btn-secondary" onClick={onClose}>Оставить</button>
+        <button className="btn-primary" onClick={() => { onCancel(confirm); onClose() }}>Отменить бронь</button>
+      </div>
+    </Sheet>
+  )
+}
 
 export function Bookings({ bookings, onHome, onShow, onRepeat, onCancel }) {
   const [confirm, setConfirm] = useState(null)
-  const active = bookings.filter((b) => ['up', 'now'].includes(bookingStatus(b)))
+  const active = bookings.filter((b) => bookingStatus(b) === 'up')
   const past = bookings.filter((b) => ['done', 'cancel'].includes(bookingStatus(b)))
-  const canCancel = (b) => bookingStatus(b) === 'up' && bookingTimes(b).from - Date.now() > 48 * HOUR
-
   const card = (b) => {
     const car = cars.find((c) => c.id === b.carId)
     const st = bookingStatus(b)
@@ -2658,8 +2744,8 @@ export function Bookings({ bookings, onHome, onShow, onRepeat, onCancel }) {
           </div>
           <div className="trip-foot">
             <b className="trip-sum">{rub(b.total)}</b>
-            {(st === 'up' || st === 'now') && <button className="btn-primary btn-sm" onClick={() => onShow(b)}>Где машина</button>}
-            {canCancel(b) && <button className="link trip-cancel-link" onClick={() => setConfirm(b)}>Отменить</button>}
+            {st === 'up' && <button className="btn-primary btn-sm" onClick={() => onShow(b)}>Где машина</button>}
+            {st === 'up' && <button className="link trip-cancel-link" onClick={() => setConfirm(b)}>Отменить</button>}
             {(st === 'done' || st === 'cancel') && <button className="btn-secondary btn-sm" onClick={() => onRepeat(b)}>Повторить поездку</button>}
           </div>
         </div>
@@ -2683,16 +2769,7 @@ export function Bookings({ bookings, onHome, onShow, onRepeat, onCancel }) {
           {past.length > 0 && <><h2 className="trips-group">Прошлые</h2>{past.map(card)}</>}
         </>
       )}
-      {confirm && (
-        <Sheet className="sheet-center" onClose={() => setConfirm(null)}>
-          <h2>Отменить бронь?</h2>
-          <p className="muted">{cars.find((c) => c.id === confirm.carId).model}, {whenText(confirm.query)}. Отмена бесплатная — до получения больше 48 часов.</p>
-          <div className="trips-confirm">
-            <button className="btn-secondary" onClick={() => setConfirm(null)}>Оставить</button>
-            <button className="btn-primary" onClick={() => { onCancel(confirm.id); setConfirm(null) }}>Отменить бронь</button>
-          </div>
-        </Sheet>
-      )}
+      {confirm && <CancelBooking booking={confirm} onCancel={onCancel} onClose={() => setConfirm(null)} />}
     </main>
   )
 }

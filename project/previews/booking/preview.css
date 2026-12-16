@@ -1,0 +1,68 @@
+.sample { width: min(1200px, 90%); margin: auto; padding-bottom: 32px; }
+.sample header, .sample footer, .sum { display:flex; align-items:center; gap:20px; }
+.sample header { justify-content:space-between; height:92px }
+.confirmed { background:var(--green); color:var(--ink); padding:10px 14px; border-radius:var(--r-ctl); font-weight:700; font-size:14px }
+.confirmed span { font-weight:500 }
+.sample h1 { font-size:var(--fs-hero); line-height:var(--lh-tight); letter-spacing:var(--ls-display); margin:18px 0 36px; text-wrap:balance }
+.sample h2 { margin:0; font-size:var(--fs-xl); font-weight:700 }
+.sample small { display:block; font-size:14px; color:var(--muted); margin-bottom:4px }
+.pair, .after { display:grid; grid-template-columns: minmax(0,1.7fr) minmax(380px,1fr); gap:36px }
+.meeting { display:flex; flex-direction:column; gap:6px }
+.meeting h2 { font-size:var(--fs-block); letter-spacing:var(--ls-display) }
+.meeting strong { font-size:20px; font-weight:600 }
+.diagram { flex:1; position:relative; min-height:300px; margin:16px 0 10px; border-radius:var(--r-card); overflow:hidden }
+.diagram svg { position:absolute; width:100%; height:100% }
+.sample p { margin:0 }
+.summary { gap:16px; align-content:start; padding:20px }
+.vehicle { display:block; width:100%; height:206px; object-fit:cover; border-radius:var(--r-ctl) }
+.times { display:grid; grid-template-columns:1fr 1fr; gap:8px }
+.times .book-tile { border:none; font-size:14px; padding:12px; border-radius:var(--r-ctl) }
+.times .cell-text { display:grid; gap:4px }
+.sum { border-top:1px solid var(--line); padding-top:14px; justify-content:space-between }
+.after { border-top:1px solid var(--line); padding-top:28px; margin:32px 0; align-items:center }
+.after h2 { margin-bottom:10px }
+.after > div:first-child { max-width:540px }
+.message { background:var(--plate); border-radius:var(--r-card) var(--r-card) var(--r-card) 0; padding:18px; font-size:14px }
+.sample footer small { margin:0 0 0 auto }
+.cover { position:relative; border-radius:var(--r-card); overflow:hidden; background:var(--ink); margin-bottom:32px }
+.cover .vehicle { height:clamp(340px,34vw,520px) }
+.cover .confirmed { position:absolute; top:28px; left:32px }
+.cover h1 { position:absolute; bottom:0; width:100%; background:linear-gradient(transparent, #001f26dc); color:white; margin:0; padding:90px 32px 28px }
+.car .pair h1 { font-size:var(--fs-block); margin:0 0 24px }
+.car .summary { align-self:start }
+.car .meeting h2 { font-size:var(--fs-xl) }
+.ticket { max-width:1040px }
+.pass { border-radius:var(--r-card); background:white; overflow:hidden }
+.strip { background:var(--ink); color:var(--green); padding:24px 32px }
+.strip h1 { font-size:var(--fs-block); margin:0 }
+.pass .pair { gap:0; grid-template-columns:1.35fr 1fr }
+.pass .meeting { padding:24px 30px }
+.pass .summary { border-left:2px dashed var(--line); border-radius:0; padding:24px; gap:12px }
+.pass .diagram { min-height:190px }
+.pass .vehicle { height:146px }
+.pass .meeting h2 { font-size:var(--fs-hero) }
+@media(max-width:850px) {
+  .sample { width:calc(100% - 32px) }
+  .sample header { height:76px; gap:6px }
+  .sample .logo { font-size:17px }
+  .confirmed { padding:8px; font-size:12px }
+  .sample h1 { margin:8px 0 24px }
+  .pair, .pass .pair, .after { grid-template-columns:100%; gap:20px }
+  .diagram { min-height:204px }
+  .meeting strong { font-size:17px }
+  .summary, .pass .summary, .pass .meeting, .strip { padding:16px }
+  .times .book-tile { padding:10px; font-size:13px }
+  .pass .summary { border:0; border-top:2px dashed var(--line) }
+  .pass .pair { gap:0 }
+  .cover { margin-bottom:18px }
+  .cover .vehicle { height:260px }
+  .cover .confirmed { left:12px; top:12px }
+  .cover h1 { margin:0; padding:64px 14px 14px; font-size:28px }
+  .strip h1 { margin:0 }
+  .sample footer { flex-wrap:wrap }
+  .sample footer small { margin:0; width:100% }
+}
+.sample footer .btn-secondary { display:inline-flex; align-items:center }
+@media(min-width:851px) {
+  .car .diagram, .pass .diagram { aspect-ratio:2; min-height:0; flex:auto }
+}
