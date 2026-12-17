@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { animate } from 'motion'
+import { motionPhoto, previewPhoto, usePhoto } from './carPhotos.js'
 import { cars } from './data.js'
 
 const sessionKey = 'onmove:entry-intro:v1'
@@ -16,10 +17,22 @@ function rememberEntryIntro() {
   try { sessionStorage.setItem(sessionKey, '1') } catch { /* работает и без хранилища */ }
 }
 
+function IntroTile({ car, priority }) {
+  const src = usePhoto(motionPhoto(car), priority)
+  return (
+    <div className="entry-intro-tile">
+      <img src={src || previewPhoto(car)} alt="" />
+    </div>
+  )
+}
+
 // Утверждённая сцена, разбор по шагам — project/animations.md: видоискатель ищет машину в сетке,
 // берёт её в фокус и превращает в move из лого, под лого — тезис. Около 15 секунд, один раз за сессию.
 export default function EntryIntro({ full, onDone }) {
   const overlayRef = useRef(null)
+  const { mobile, path, count } = useRef(innerWidth < 744
+    ? { mobile: true, path: [8, 22, 1], count: 24 }
+    : { mobile: false, path: [12, 23, 7], count: 30 }).current
 
   useLayoutEffect(() => {
     const overlay = overlayRef.current
@@ -163,9 +176,7 @@ export default function EntryIntro({ full, onDone }) {
       // Лого в начале не показываем: сразу сетка и поиск, вуаль нужна только под лого
       veil.style.opacity = '0'
 
-      const mobile = innerWidth < 744
       const cols = mobile ? 4 : 10
-      const count = mobile ? 24 : 30
       const rows = Math.ceil(count / cols)
       const gap = mobile ? 6 : 12
       const ratio = 1.5
@@ -176,9 +187,7 @@ export default function EntryIntro({ full, onDone }) {
       const oy = (innerHeight - rows * height - (rows - 1) * gap) / 2
       const rectOf = (i) => ({ x: ox + (i % cols) * (width + gap), y: oy + Math.floor(i / cols) * (height + gap), w: width, h: height })
       tiles.forEach((tile, i) => {
-        tile.hidden = i >= count
         tile.style.opacity = '0'
-        if (tile.hidden) return
         tile.style.width = `${width}px`
         tile.style.height = `${height}px`
         const { x, y } = rectOf(i)
@@ -207,7 +216,6 @@ export default function EntryIntro({ full, onDone }) {
 
       // Поиск: на каждой машине примеряется к фокусу, но не берёт; третья — в фокус.
       // Неспешно, чтобы зритель успел гадать, на какой остановится.
-      const path = mobile ? [8, 22, 1] : [12, 23, 7]
       const pad = mobile ? 4 : 6
       const loose = pad + 12
       const first = rectOf(path[0])
@@ -314,11 +322,8 @@ export default function EntryIntro({ full, onDone }) {
     <div ref={overlayRef} className="entry-intro" role="dialog" aria-modal="true" aria-label="Входная заставка ON MOVE" tabIndex={-1}>
       <div className="entry-intro-backdrop" />
       <div className="entry-intro-grid" aria-hidden="true">
-        {full && cars.slice(0, 30).map((car) => (
-          <div key={car.id} className="entry-intro-tile">
-            <img src={`${import.meta.env.BASE_URL}${car.image}`} alt="" decoding="async"
-              onError={(event) => { event.currentTarget.hidden = true }} />
-          </div>
+        {full && cars.slice(0, count).map((car, i) => (
+          <IntroTile key={car.id} car={car} priority={path.includes(i) ? 'high' : 'auto'} />
         ))}
       </div>
       <div className="entry-intro-veil" />

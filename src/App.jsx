@@ -1,3 +1,4 @@
+import { decodedPhoto, detailPhoto, mainPhoto, motionPhoto, originalPhoto, preloadPhoto, previewPhoto, thumbnail, usePhoto } from './carPhotos.js'
 import MeetingMap from './MeetingMap.jsx'
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -5,7 +6,8 @@ import { selectCars, rankCars, carSummary, hasNumber, isAutomatic, savedCarIds, 
 import EntryIntro, { hasSeenEntryIntro } from './EntryIntro.jsx'
 import { locations, locationGroups, cars, nb, rub, carDetails, rentTerms, cities, inCity, cityPrice, extras, plans, prefOptions, companions, promises, faq, addressHints } from './data.js'
 
-const carPhoto = (c, size = 'sm') => ({ backgroundImage: c ? `url(${import.meta.env.BASE_URL}${size === 'lg' ? c.heroImage : c.image})` : undefined })
+const photoStyle = (src) => ({ backgroundImage: src ? `url("${src}")` : undefined })
+const carPhoto = (car) => photoStyle(originalPhoto(car.image))
 
 export const emptyQuery = {
   cityId: '', // город спрашиваем первым шагом формы
@@ -40,6 +42,9 @@ const union = (a, b) => [...new Set([...a, ...b])]
 export default function App() {
   const [entryIntro, setEntryIntro] = useState(() => hasSeenEntryIntro() ? 'reveal' : 'scene')
   const finishEntryIntro = useCallback(() => setEntryIntro(null), [])
+  useEffect(() => {
+    if (!entryIntro) cars.forEach((car) => preloadPhoto(motionPhoto(car), 'low'))
+  }, [entryIntro])
   const [query, setQuery] = useState(emptyQuery)
   const [screen, setScreen] = useState('e1') // 'e1' | 'e2' | 'e3' | 'final' | 'bookings'
   const [picking, setPicking] = useState(false) // заставка подбора поверх Э2
@@ -71,8 +76,7 @@ export default function App() {
     const drop = () => { from.fly?.el.remove(); from.veil?.remove(); from.frame?.remove() }
     if (!target) { drop(); return }
     const to = target.getBoundingClientRect()
-    const chosen = cars.find((car) => car.id === from.carId)
-    const differentCar = screen === 'e2' && chosen && ![chosen.heroImage, chosen.image, ...chosen.gallery].filter(Boolean).some((path) => target.style.backgroundImage.includes(path))
+    const differentCar = screen === 'e2' && from.carId && target.dataset.car !== from.carId
     if (reducedMotion() || differentCar || !from.rect.width || !to.width) {
       drop()
       const fade = target.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200 })
@@ -158,6 +162,13 @@ export default function App() {
   }
   const returnToPicking = () => { captureTransition('e2', pickedCarId); setScreen('e2') }
   const home = () => { bookingInProgress.current = false; setBookingMotion(false); setQuery(emptyQuery); setScreen('e1') }
+  const replayIntro = () => {
+    bookingInProgress.current = false
+    setBookingMotion(false)
+    setScreen('e1')
+    window.scrollTo({ top: 0, behavior: 'instant' })
+    setEntryIntro('scene')
+  }
 
   // Брони живут в аккаунте: бронировать и смотреть их можно только после входа
   const bookings = savedBookings(user ? load('accounts', {})[user.phone]?.bookings : [])
@@ -199,7 +210,7 @@ export default function App() {
       onBook={() => (user ? book(user) : askLogin(book, 'login-book'))} />
   )
   else if (screen === 'e2') page = (
-    <E2 query={query} setQuery={setQuery} fav={fav} onBack={() => setScreen('e1')} onPick={(id) => openCar(id, 'e2')}
+    <E2 picking={picking} query={query} setQuery={setQuery} fav={fav} onBack={() => setScreen('e1')} onPick={(id) => openCar(id, 'e2')}
       openPicker={(g) => setSheet({ picker: g })} />
   )
   else page = (
@@ -208,7 +219,7 @@ export default function App() {
 
   return (
     <>
-      <Header dark={screen === 'e1'} user={user} favs={favs} onHome={home} onFavs={() => setSheet(sheet === 'favs' ? null : 'favs')}
+      <Header dark={screen === 'e1'} user={user} favs={favs} onHome={home} onReplayIntro={replayIntro} onFavs={() => setSheet(sheet === 'favs' ? null : 'favs')}
         onLogin={() => askLogin(null)} onLogout={logout}
         bookingsCount={bookings.filter((b) => bookingStatus(b) === 'up').length} onBookings={openBookings} />
       {page}
@@ -225,9 +236,27 @@ export default function App() {
 
 /* ---------- Шапка, избранное, вход ---------- */
 
-export function Header({ dark, user, favs, onHome, onFavs, onLogin, onLogout, bookingsCount, onBookings }) {
+export function Header({ dark, user, favs, onHome, onReplayIntro, onFavs, onLogin, onLogout, bookingsCount, onBookings }) {
   const [menu, setMenu] = useState(false)
   const menuRef = useRef(null)
+  const pendingHome = useRef(null)
+  useEffect(() => () => clearTimeout(pendingHome.current), [])
+  // Первый клик не должен сбросить поездку до второго нажатия.
+  const clickLogo = (event) => {
+    clearTimeout(pendingHome.current)
+    if (!onReplayIntro || event.detail === 0) {
+      pendingHome.current = null
+      return onHome()
+    }
+    if (pendingHome.current !== null) {
+      pendingHome.current = null
+      return onReplayIntro()
+    }
+    pendingHome.current = setTimeout(() => {
+      pendingHome.current = null
+      onHome()
+    }, 350)
+  }
   // Сердце в шапке подпрыгивает, когда в избранном прибавилось
   const favHeart = useRef(null)
   const favCount = useRef(favs.length)
@@ -246,7 +275,7 @@ export function Header({ dark, user, favs, onHome, onFavs, onLogin, onLogout, bo
   }, [menu])
   return (
     <header className={`header ${dark ? 'header-dark' : ''}`}>
-      <button className="logo" onClick={onHome} aria-label="ON MOVE — на главную">
+      <button className="logo" style={{ touchAction: 'manipulation' }} onClick={clickLogo} aria-label="ON MOVE — на главную">
         <LogoMark />
       </button>
       <nav className="header-nav">
@@ -1888,6 +1917,17 @@ export function WhereYouAre({ onPick }) {
 /* ---------- Заставка «Подбираем машину» Э1 → Э2 ---------- */
 
 // Показывает логику подбора по шагам, как в «Что учли», и уходит на Э2 сама или по клику
+function PickingTile({ car, winner, tileRef }) {
+  const studio = usePhoto(motionPhoto(car), winner ? 'high' : 'auto')
+  const hero = usePhoto(winner ? mainPhoto(car) : null, 'high')
+  return (
+    <div ref={tileRef} className="pickgrid-tile photo-car"
+      style={photoStyle(studio || previewPhoto(car))}>
+      {winner && <span className="pickgrid-hero" style={{ ...photoStyle(hero), opacity: hero ? undefined : 0 }} />}
+    </div>
+  )
+}
+
 function Picking({ query, onDone }) {
   const { goal, car, fit, count } = pickCar(query)
   const pool = cars.filter((c) => availability(c, query.locationId) === 'ok' && inCity(c, query.cityId))
@@ -1981,9 +2021,8 @@ function Picking({ query, onDone }) {
         <div className="picking-caption" key={stage}><span>{caps[stage][0]}</span><small>{caps[stage][1]}</small></div>
       </div>
       {/* Все плитки — студийные кадры: победителя не видно заранее */}
-      {pool.map((c) => <div key={c.id} ref={(el) => { tiles.current[c.id] = el }} className="pickgrid-tile photo-car" style={carPhoto(c)}>
-        {c.id === car?.id && <span className="pickgrid-hero" style={carPhoto(c, 'lg')} />}
-      </div>)}
+      {pool.map((c) => <PickingTile key={c.id} car={c} winner={c.id === car?.id}
+        tileRef={(el) => { tiles.current[c.id] = el }} />)}
       <button type="button" className="pickgrid-skip" onClick={(e) => { e.stopPropagation(); onDone() }}>Пропустить <small>Esc</small></button>
     </div>, document.body,
   )
@@ -2010,31 +2049,58 @@ function tradeoff(base, c, q) {
   return { head, text, price: d ? `${d > 0 ? '+' : '−'}${rub(Math.abs(d))} за\u00a0поездку` : 'Та же цена за\u00a0поездку' }
 }
 
-export function PickGallery({ car, prev, fav, lock }) {
+function GalleryThumb({ path }) {
+  const src = usePhoto(thumbnail(path))
+  return <img src={src || undefined} alt="" />
+}
+
+function EnlargedPhoto({ path, fallback, alt }) {
+  const original = usePhoto(originalPhoto(path), 'high')
+  const [last, setLast] = useState(fallback)
+  useLayoutEffect(() => {
+    if (original) setLast(original)
+  }, [original])
+  return <img src={original || last || fallback || undefined} alt={alt} />
+}
+
+export function PickGallery({ car, prev, fav, lock, picking, deferThumbs }) {
   const photos = car.gallery.length ? car.gallery : [car.heroImage || car.image]
   const [active, setActive] = useState(0)
   const [expanded, setExpanded] = useState(false)
+  const detail = usePhoto(expanded ? null : detailPhoto(photos[active]), 'high')
+  const studio = usePhoto(motionPhoto(car), 'high') || previewPhoto(car)
+  const previous = prev && prev.id !== car.id ? decodedPhoto(mainPhoto(prev)) || decodedPhoto(motionPhoto(prev)) : null
+  const [frame, setFrame] = useState({ src: detail || studio, before: previous })
+  useLayoutEffect(() => {
+    const next = detail || (frame.src === previewPhoto(car) && studio)
+    if (next && next !== frame.src) setFrame({ src: next, before: frame.src })
+  }, [detail, studio, car, frame.src])
   const change = (index) => setActive((index + photos.length) % photos.length)
   return (
-    <div className="pick-gallery">
-      <div className="pick-photo photo-car" style={{ backgroundImage: `url(${import.meta.env.BASE_URL}${photos[active]})`, aspectRatio: car.gallery.length ? '1372 / 960' : '1092 / 552' }}>
-        {prev && prev.id !== car.id && <div key={`prev-${car.id}`} className="pick-photo-prev photo-car" style={carPhoto(prev, 'lg')} />}
+    <div className="pick-gallery" style={{ visibility: picking ? 'hidden' : undefined }}>
+      <div className="pick-photo photo-car" data-car={car.id} style={{ ...photoStyle(frame.src), backgroundSize: frame.src === studio ? 'contain' : undefined, aspectRatio: car.gallery.length ? '1372 / 960' : '1092 / 552' }}>
+        {frame.before && <div key={frame.src} className="pick-photo-prev photo-car" style={photoStyle(frame.before)} />}
         {lock !== 'off' && <FocusLock key={car.id} still={lock === 'still'} />}
         <button type="button" className="pick-photo-open" onClick={() => setExpanded(true)} aria-label={`Увеличить фото ${car.model}`} />
         <FavToggle id={car.id} fav={fav} />
       </div>
       {photos.length > 1 && <div className="car-gallery-thumbs" role="group" aria-label={`Фотографии ${car.model}`}>
         {photos.map((src, i) => <button key={src} type="button" aria-label={`Фото ${i + 1}`} aria-pressed={i === active} onClick={() => setActive(i)}>
-          <img src={`${import.meta.env.BASE_URL}${src}`} alt="" loading="lazy" />
+          {deferThumbs ? <img alt="" /> : <GalleryThumb path={src} />}
         </button>)}
       </div>}
       {expanded && <Sheet className="sheet-photo" onClose={() => setExpanded(false)}>
         <button type="button" className="photo-close" onClick={() => setExpanded(false)} aria-label="Закрыть"><ActionIcon kind="clear" /></button>
-        <img src={`${import.meta.env.BASE_URL}${photos[active]}`} alt={`${car.model} — фото ${active + 1}`} />
+        <EnlargedPhoto path={photos[active]} fallback={frame.src} alt={`${car.model} — фото ${active + 1}`} />
         {photos.length > 1 && <div className="photo-controls"><button type="button" onClick={() => change(active - 1)} aria-label="Предыдущее фото"><Arrow dir="left" /></button><span>{active + 1} / {photos.length}</span><button type="button" onClick={() => change(active + 1)} aria-label="Следующее фото"><Arrow /></button></div>}
       </Sheet>}
     </div>
   )
+}
+
+function StudioPhoto({ car }) {
+  const src = usePhoto(motionPhoto(car))
+  return <img src={src || previewPhoto(car)} alt="" />
 }
 
 // «Ещё варианты под поездку»: три альтернативы и «Подобрать ещё» — куда идти, если эта машина не та
@@ -2048,7 +2114,7 @@ export function MoreCars({ car, query, items, onPick, onMore }) {
       <div className="more-cars-grid" ref={vf}>
         {items.map(({ car: c }) => { const t = tradeoff(car, c, query); return (
           <button key={c.id} type="button" className="more-car" data-car={c.id} data-vf-item onClick={() => onPick(c.id)}>
-            <span className="more-car-photo" data-vf-target><img src={`${import.meta.env.BASE_URL}${c.image}`} alt="" loading="lazy" /></span>
+            <span className="more-car-photo" data-vf-target><StudioPhoto car={c} /></span>
             <span className="more-car-body">
               <span className="more-car-model">{t.head} — {c.model}</span>
               {t.text && <span className="more-car-why">{t.text}</span>}
@@ -2130,6 +2196,8 @@ export function CarCheck({ car, goal, onSwap, onDone }) {
   const done = useRef({ onSwap, onDone })
   done.current = { onSwap, onDone }
   useEffect(() => {
+    preloadPhoto(mainPhoto(car), 'high')
+    preloadPhoto(motionPhoto(car), 'high')
     let alive = true, swapped = false, fly = null, veil = null, photo = null
     const frame = flyFrame('card', 28)
     const overflow = document.body.style.overflow
@@ -2157,7 +2225,8 @@ export function CarCheck({ car, goal, onSwap, onDone }) {
       await frame.press(from, 6)
       if (!alive) return
       // 2. Фон гаснет, машина выходит в центр
-      fly = flyPhoto(from, `url("${import.meta.env.BASE_URL}${car.image}")`, { contain: true })
+      const studio = motionPhoto(car)
+      fly = flyPhoto(from, `url("${decodedPhoto(studio) || previewPhoto(car)}")`, { contain: true })
       veil = document.createElement('div')
       veil.className = 'capture-veil'
       document.body.appendChild(veil)
@@ -2187,7 +2256,7 @@ export function CarCheck({ car, goal, onSwap, onDone }) {
       photo.style.visibility = 'hidden'
       const to = photo.getBoundingClientRect()
       const hero = getComputedStyle(photo).backgroundImage
-      const shot = flyPhoto(mid, hero)
+      const shot = flyPhoto(mid, hero, { contain: photo.style.backgroundSize === 'contain' })
       shot.el.style.opacity = 0
       shot.move(mid, mid, 0)
       await shot.el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, fill: 'forwards' }).finished
@@ -2220,7 +2289,7 @@ export function CarCheck({ car, goal, onSwap, onDone }) {
   )
 }
 
-export function E2({ query, setQuery, fav, onBack, onPick, openPicker }) {
+export function E2({ picking, query, setQuery, fav, onBack, onPick, openPicker }) {
   const [prev, setPrev] = useState(null) // машина до последнего переключения
   const [pickedId, setPickedId] = useState(null) // выбрал из альтернатив вручную
   const [datesOpen, setDatesOpen] = useState(false)
@@ -2287,7 +2356,7 @@ export function E2({ query, setQuery, fav, onBack, onPick, openPicker }) {
                 <h1 className="pick-title swap-in" key={car.id}>{car.model}</h1>
                 {skipped.length > 0 && <div className="pick-reason">{skipped.map((item) => <div className="pick-route-note" key={item.id}>Не удалось учесть: {item.label.toLowerCase()}</div>)}</div>}
               </div>
-              <PickGallery key={car.id} car={car} prev={prev} fav={fav} lock={check ? 'off' : stillId === car.id ? 'still' : 'on'} />
+              <PickGallery picking={picking} deferThumbs={picking || !!check} key={car.id} car={car} prev={prev} fav={fav} lock={check ? 'off' : stillId === car.id ? 'still' : 'on'} />
               <PickSpecs car={car} query={query} chosen={car.id === pickedId} counting={!check} story={carStory(car, { goal, companion, city: cities[location?.city ?? query.cityId], place: places.find((p) => p.test(car)) })} />
               <MoreCars car={car} query={query} items={moreCars} onPick={choose} onMore={() => setParamsOpen(true)} />
             </div>
