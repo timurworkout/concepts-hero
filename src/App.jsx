@@ -723,7 +723,7 @@ function PlaceIcon({ type }) {
   )
 }
 
-export function PlacePicker({ query, group, onPick, onLater, onClose, localOnly = false }) {
+export function PlacePicker({ query, group, onPick, onLater, onClose, onBack, localOnly = false }) {
   const [cityId, setCityId] = useState(query.cityId || Object.keys(cities)[0])
   const [text, setText] = useState('')
   const groupRefs = useRef({})
@@ -744,13 +744,17 @@ export function PlacePicker({ query, group, onPick, onLater, onClose, localOnly 
   return (
     <Sheet className="sheet-full sheet-modal" onClose={onClose}>
       <div className="picker-head">
-        <button className="icon-btn" aria-label="Назад" onClick={onClose}><Arrow dir="left" /></button>
+        <button className="icon-btn" aria-label="Назад" onClick={onBack ?? onClose}><Arrow dir="left" /></button>
         <h2>Куда привезти машину?</h2>
       </div>
-      <input ref={inputRef} className="picker-search" autoFocus placeholder="Аэропорт, вокзал или адрес отеля / дома" value={text} onChange={(e) => setText(e.target.value)} />
-      <div className="picker-city">Привезём хоть к трапу, хоть к подъезду. Бесплатно</div>
-      {!t && <div className="picker-city">Город: <b>{cities[cityId].name}</b></div>}
-      <div className="picker-list">
+      <input ref={inputRef} className="picker-search" autoFocus placeholder={onBack ? 'Аэропорт, вокзал или адрес' : 'Аэропорт, вокзал или адрес отеля / дома'} value={text} onChange={(e) => setText(e.target.value)} />
+      {onBack ? (
+        <div className="picker-city"><b>{cities[cityId].name}</b> · Привезём бесплатно</div>
+      ) : <>
+        <div className="picker-city">Привезём хоть к трапу, хоть к подъезду. Бесплатно</div>
+        {!t && <div className="picker-city">Город: <b>{cities[cityId].name}</b></div>}
+      </>}
+      <div className={onBack ? 'picker-list picker-compact' : 'picker-list'}>
         {locationGroups.map((g) => {
           const list = items.filter((l) => l.type === g.type)
           if (!list.length) return null
@@ -1577,7 +1581,7 @@ export function Wizard({ ref, query, setQuery, step, setStep, placeType, setPlac
       </div>
       {/* Мобилка: полноэкранные шторки по очереди — выбрал и сразу следующая */}
       {mobile && step === 'city' && <CityPicker onPick={pickCity} onClose={() => setStep(null)} />}
-      {mobile && step === 'place' && city && <PlacePicker query={query} group={placeType ?? 'all'} onPick={pickPlace} onLater={() => setStep(next('place'))} onClose={() => setStep(null)} />}
+      {mobile && step === 'place' && city && <PlacePicker localOnly onBack={() => go('city')} query={query} group={placeType ?? 'all'} onPick={pickPlace} onLater={() => setStep(next('place'))} onClose={() => setStep(null)} />}
       {mobile && step === 'return' && <ReturnPicker query={query} onApply={(p) => { set(p); setStep('when') }} onClose={() => setStep(null)} />}
       {mobile && step === 'when' && (query.mode === 'days'
         ? <DatePicker query={query} onApply={(p) => { set(p); setStep(next('when')) }} onClose={() => setStep(null)} />
